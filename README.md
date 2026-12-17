@@ -96,7 +96,7 @@ Authentication:
 - **Static fallback key**: set `MCSM_API_KEY`; requests without a header use this key.
 - If neither is present, the request is rejected with HTTP 401.
 
-> HTTP mode defaults to binding `127.0.0.1`. For remote access, put it behind a TLS reverse proxy and use per-request API keys. CORS is disabled by default; set `MCSM_HTTP_CORS_ORIGIN` to a specific origin (or `*`) only if a browser-based client needs it.
+> HTTP mode defaults to binding `127.0.0.1`. For remote access, put it behind a TLS reverse proxy and use per-request API keys. Requests carrying an `Origin` header are validated against an allow-list (defaults to `http(s)://localhost:<port>` and `http(s)://127.0.0.1:<port>`); set `MCSM_HTTP_ALLOWED_ORIGINS` to a comma-separated list (or `*`) if a browser-based client needs a different origin. `MCSM_HTTP_CORS_ORIGIN` is kept as a backward-compatible alias.
 
 ## Configuration
 
@@ -111,7 +111,8 @@ Authentication:
 | `MCSM_MAX_OUTPUT_CHARS` | `--max-output-chars` | `20000` | Max characters returned per tool result |
 | `MCSM_HTTP_HOST` | `--http-host` | `127.0.0.1` | HTTP listen address (HTTP mode) |
 | `MCSM_HTTP_PORT` | `--http-port` | `3100` | HTTP listen port (HTTP mode) |
-| `MCSM_HTTP_CORS_ORIGIN` | — | unset | Optional CORS origin (`*` or exact origin) for HTTP mode |
+| `MCSM_HTTP_ALLOWED_ORIGINS` | — | local origins | Comma-separated allowed `Origin` values for HTTP mode (`*` allows all) |
+| `MCSM_HTTP_CORS_ORIGIN` | — | unset | Backward-compatible alias for `MCSM_HTTP_ALLOWED_ORIGINS` |
 | `MCSM_DEBUG` | `--debug` | `false` | Verbose debug logs on stderr |
 
 Boolean env values accept `true/false`, `1/0`, `yes/no`, `on/off`.

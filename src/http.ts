@@ -48,14 +48,48 @@ async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
   }
 }
 
-function applyCors(req: http.IncomingMessage, res: http.ServerResponse, allowedOrigin?: string) {
-  if (!allowedOrigin) return;
+interface OriginPolicy {
+  allowedOrigins: string[];
+  allowAllOrigins: boolean;
+}
+
+function resolveOriginPolicy(config: AppConfig): OriginPolicy {
+  const raw =
+    process.env.MCSM_HTTP_ALLOWED_ORIGINS?.trim() ||
+    process.env.MCSM_HTTP_CORS_ORIGIN?.trim() ||
+    "";
+  const configured = raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const allowAllOrigins = configured.includes("*");
+  const allowedOrigins = allowAllOrigins
+    ? []
+    : configured.length > 0
+      ? configured
+      : [
+          `http://localhost:${config.httpPort}`,
+          `http://127.0.0.1:${config.httpPort}`,
+          `http://localhost:${config.httpPort}`.replace("http://", "https://"),
+          `http://127.0.0.1:${config.httpPort}`.replace("http://", "https://")
+        ];
+  return { allowedOrigins, allowAllOrigins };
+}
+
+function isOriginAllowed(origin: string | undefined, policy: OriginPolicy): boolean {
+  if (!origin) return true; // Non-browser MCP clients typically omit Origin.
+  return policy.allowAllOrigins || policy.allowedOrigins.includes(origin);
+}
+
+function applyCors(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  policy: OriginPolicy
+) {
   const origin = req.headers.origin;
-  if (allowedOrigin === "*") {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-  } else if (origin && origin === allowedOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Vary", "Origin");
+  if (origin && isOriginAllowed(origin, policy)) {
+    res.setHeader("Access-Control-Allow-Origin", policy.allowAllOrigins ? "*" : origin);
+    if (!policy.allowAllOrigins) res.setHeader("Vary", "Origin");
   }
   res.setHeader(
     "Access-Control-Allow-Headers",
@@ -68,11 +102,18 @@ export function createHttpHandler(
   config: AppConfig,
   logger: Logger
 ): http.RequestListener {
-  const allowedOrigin = process.env.MCSM_HTTP_CORS_ORIGIN?.trim() || undefined;
+  const originPolicy = resolveOriginPolicy(config);
 
   return async (req, res) => {
     try {
-      applyCors(req, res, allowedOrigin);
+      // MCP Streamable HTTP security requirement: validate Origin on incoming
+      // requests to protect local servers against DNS rebinding.
+      const origin = req.headers.origin;
+      if (origin && !isOriginAllowed(origin, originPolicy)) {
+        rpcError(res, 403, -32000, `Invalid Origin header: ${origin}`);
+        return;
+      }
+      applyCors(req, res, originPolicy);
       if (req.method === "OPTIONS") {
         res.statusCode = 204;
         res.end();

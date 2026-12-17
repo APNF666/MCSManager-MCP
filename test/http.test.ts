@@ -62,6 +62,17 @@ describe("MCP HTTP transport", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" })
     });
     expect(unauthorized.status).toBe(401);
+
+    const badOrigin = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer somekey",
+        Origin: "http://evil.example"
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" })
+    });
+    expect(badOrigin.status).toBe(403);
   });
 
   it("forwards per-request API key to Panel and speaks Streamable HTTP MCP", async () => {
