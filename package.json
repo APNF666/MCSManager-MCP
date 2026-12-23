@@ -2,6 +2,7 @@
   "name": "mcsmanager-mcp",
   "version": "1.0.0",
   "description": "Model Context Protocol (MCP) server for MCSManager Panel.",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "mcsmanager-mcp": "dist/index.js",

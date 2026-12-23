@@ -179,3 +179,6 @@ src/
 test/                # vitest tests
 ```
 
+## License
+
+MIT
